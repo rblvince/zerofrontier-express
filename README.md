@@ -33,4 +33,5 @@ pnpm test
 - [x] **f5** Error middleware — every error answers JSON `{ code, message }`; `ApiError(status, code)` for expected errors, 500 without details for the rest
 - [x] **f6** Index and Show — `GET /categories`, `/projects` (`?category`, `?language`, `?page`, `?limit`), `/projects/:id`, `/:id/missions`, `/:id/credits`; drafts hidden, overdue missions shown as open
 - [x] **f7** Store, open, take
-- [ ] **f8** Deliver, review, moderate
+- [x] **f8** Deliver, review, moderate — deliveries inside the project's home, reviews with fallbacks (captain → trusted after 7 days → curator), trust levels raised on approval, partial project edits with the licence locked after the first DONE, curator moderation and hand-over, `GET /me` with the review queue, key rotation; handlers moved to `controllers/`
+- [ ] **f9** React and layout — `zerofrontier-react`

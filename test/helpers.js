@@ -21,13 +21,41 @@ export const request = (baseUrl) => async (method, path, { body, key } = {}) => 
 };
 
 /** Creates a volunteer straight in the database and returns it with its clear key. */
-export async function createVolunteer(name, trustLevel = 0) {
+export async function createVolunteer(name, trustLevel = 0, extra = {}) {
   const key = createKey();
   const nickname = `${RUN}-${name}`;
   const volunteer = await prisma.volunteer.create({
-    data: { nickname, nicknameKey: nickname.toLowerCase(), keyHash: hashKey(key), trustLevel },
+    data: { nickname, nicknameKey: nickname.toLowerCase(), keyHash: hashKey(key), trustLevel, ...extra },
   });
   return { ...volunteer, key };
+}
+
+const HOUR = 60 * 60 * 1000;
+
+/**
+ * Creates a project straight in the database, published unless told otherwise.
+ * Each mission is { size, status, volunteer, submittedAt }; TAKEN ones get a due date.
+ */
+export async function createProject(captain, name, { missions, isPublished = true, ...fields } = {}) {
+  const category = await prisma.category.findFirst({ where: { name: 'Tools' } });
+  const homeUrl = `https://github.com/zero-frontier/${RUN}-${name}`;
+  const now = Date.now();
+  return prisma.project.create({
+    data: {
+      title: `${RUN} ${name}`, pitch: 'A test project.', description: 'Made by the test suite.',
+      license: 'MIT', homeUrl, isPublished, captainId: captain.id, categoryId: category.id, ...fields,
+      missions: {
+        create: missions.map(({ volunteer, size = 'S', status = 'OPEN', ...rest }, i) => ({
+          title: `Mission ${i + 1}`, brief: 'Done when it is merged.', role: 'code', size, status,
+          volunteerId: volunteer?.id ?? null,
+          ...(volunteer && { takenAt: new Date(now), dueAt: new Date(now + 48 * HOUR), licenseAcceptedAt: new Date(now) }),
+          ...(status === 'IN_REVIEW' && { deliveryUrl: `${homeUrl}/pull/${i + 1}`, toolsUsed: 'VS Code', submittedAt: new Date(now) }),
+          ...rest,
+        })),
+      },
+    },
+    include: { missions: { orderBy: { id: 'asc' } } },
+  });
 }
 
 /** Removes everything this run created: projects first (missions cascade), then volunteers. */

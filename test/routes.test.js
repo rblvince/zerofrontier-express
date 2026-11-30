@@ -21,31 +21,30 @@ test('home answers with the motto', async () => {
   assert.match(await res.text(), /Zero Frontier/);
 });
 
-// EXAM routes of SPEC §5 still waiting for their stage (f8). The routes of f6 and f7
-// have their own tests on real data (projects, volunteers, flow).
-const routes = [
+// Every EXAM route that writes, or reads private data, asks for a volunteer key first.
+// What each one does with the key is tested on real data (flow, review, curator).
+const keyed = [
+  ['GET', '/me'],
+  ['POST', '/me/rotate-key'],
+  ['POST', '/projects'],
+  ['POST', '/projects/7/missions'],
   ['PUT', '/projects/7'],
   ['PATCH', '/projects/7/moderate'],
   ['PATCH', '/projects/7/captain'],
+  ['PATCH', '/missions/7/open'],
+  ['PATCH', '/missions/7/take'],
   ['PATCH', '/missions/7/deliver'],
   ['PATCH', '/missions/7/release'],
   ['PATCH', '/missions/7/review'],
-  ['GET', '/me'],
-  ['POST', '/me/rotate-key'],
 ];
 
-for (const [method, path] of routes) {
-  test(`${method} ${path} is wired`, async () => {
+for (const [method, path] of keyed) {
+  test(`${method} ${path} needs a key: 401 KEY_REQUIRED`, async () => {
     const res = await call(method, path);
-    assert.equal(res.status, 200);
-    assert.ok((await res.text()).length > 0);
+    assert.equal(res.status, 401);
+    assert.equal((await res.json()).code, 'KEY_REQUIRED');
   });
 }
-
-test('route params reach the handler', async () => {
-  const res = await call('PUT', '/projects/42');
-  assert.match(await res.text(), /42/);
-});
 
 test('unknown routes are 404', async () => {
   const res = await call('GET', '/movies');

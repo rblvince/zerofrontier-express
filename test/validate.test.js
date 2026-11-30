@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseNickname, parseMission, parseProposal, hasEnoughSmall,
+  isInsideHome, parseDelivery, parseReview, parseProjectEdit, parseModeration,
 } from '../lib/validate.js';
 import ApiError from '../lib/ApiError.js';
 
@@ -89,4 +90,63 @@ test('parseProposal wants a data policy when the project handles personal data',
   );
   const { project } = parseProposal(proposal({ handlesPersonalData: true, dataPolicy: ' Nicknames only. ' }));
   assert.equal(project.dataPolicy, 'Nicknames only.');
+});
+
+const HOME = 'https://github.com/zero-frontier/tide-tables';
+const delivery = (overrides = {}) => ({
+  deliveryUrl: `${HOME}/pull/4`, toolsUsed: ' Aseprite, Claude ', original: true, ...overrides,
+});
+
+test('isInsideHome accepts the home and paths under it, not look-alikes', () => {
+  assert.equal(isInsideHome(HOME, HOME), true);
+  assert.equal(isInsideHome(`${HOME}/pull/4`, HOME), true);
+  assert.equal(isInsideHome(`${HOME}/pull/4`, `${HOME}/`), true);
+  assert.equal(isInsideHome(`${HOME}-fork/pull/4`, HOME), false);
+  assert.equal(isInsideHome('https://evil.example/zero-frontier/tide-tables', HOME), false);
+});
+
+test('parseDelivery keeps the link and the trimmed tools', () => {
+  assert.deepEqual(parseDelivery(delivery(), HOME), { deliveryUrl: `${HOME}/pull/4`, toolsUsed: 'Aseprite, Claude' });
+});
+
+test('parseDelivery: outside the home, no tools, originality not ticked', () => {
+  assert.throws(() => parseDelivery(delivery({ deliveryUrl: 'https://example.org/x' }), HOME), isApiError(400, 'OUTSIDE_HOME'));
+  assert.throws(() => parseDelivery(delivery({ deliveryUrl: 'http://github.com/x' }), HOME), isApiError(400, 'INVALID_FIELD'));
+  assert.throws(() => parseDelivery(delivery({ toolsUsed: 'x'.repeat(201) }), HOME), isApiError(400, 'INVALID_FIELD'));
+  assert.throws(() => parseDelivery(delivery({ original: 'yes' }), HOME), isApiError(400, 'ORIGINALITY_REQUIRED'));
+});
+
+test('parseReview: approve with an optional note, reopen only with one', () => {
+  assert.deepEqual(parseReview({ decision: 'approve' }), { decision: 'approve', note: null });
+  assert.deepEqual(parseReview({ decision: 'reopen', note: ' Legend missing. ' }), { decision: 'reopen', note: 'Legend missing.' });
+  assert.throws(() => parseReview({ decision: 'reopen', note: '  ' }), isApiError(400, 'NOTE_REQUIRED'));
+  assert.throws(() => parseReview({ decision: 'merge' }), isApiError(400, 'INVALID_FIELD'));
+  assert.throws(() => parseReview({ decision: 'approve', note: 'x'.repeat(281) }), isApiError(400, 'INVALID_FIELD'));
+});
+
+const current = { handlesPersonalData: false, dataPolicy: null, demoUrl: null };
+
+test('parseProjectEdit returns only the fields that were sent, validated', () => {
+  assert.deepEqual(parseProjectEdit({ pitch: ' Shorter. ', isPublished: true, captainId: 9 }, current), { pitch: 'Shorter.' });
+  assert.deepEqual(parseProjectEdit({ communityUrl: null }, current), { communityUrl: null });
+  assert.throws(() => parseProjectEdit({ title: '  ' }, current), isApiError(400, 'INVALID_FIELD'));
+  assert.throws(() => parseProjectEdit({ license: 'GPL' }, current), isApiError(400, 'INVALID_FIELD'));
+});
+
+test('parseProjectEdit checks personal data against the merged project', () => {
+  assert.throws(() => parseProjectEdit({ handlesPersonalData: true }, current), isApiError(400, 'DATA_POLICY_REQUIRED'));
+  const withPolicy = { ...current, handlesPersonalData: true, dataPolicy: 'Nicknames only.' };
+  assert.throws(() => parseProjectEdit({ dataPolicy: '' }, withPolicy), isApiError(400, 'DATA_POLICY_REQUIRED'));
+  assert.deepEqual(parseProjectEdit({ handlesPersonalData: false }, withPolicy), { handlesPersonalData: false, dataPolicy: null });
+});
+
+test('a new demo url needs a new verification', () => {
+  const edit = parseProjectEdit({ demoUrl: 'https://example.org/demo-2' }, { ...current, demoUrl: 'https://example.org/demo' });
+  assert.deepEqual(edit, { demoUrl: 'https://example.org/demo-2', demoVerified: false });
+});
+
+test('parseModeration accepts only booleans, and only the three flags', () => {
+  assert.deepEqual(parseModeration({ isPublished: true, isPinned: false, title: 'x' }), { isPublished: true, isPinned: false });
+  assert.throws(() => parseModeration({ isPublished: 'yes' }), isApiError(400, 'INVALID_FIELD'));
+  assert.throws(() => parseModeration({}), isApiError(400, 'INVALID_FIELD'));
 });

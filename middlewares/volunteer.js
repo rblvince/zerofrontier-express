@@ -24,3 +24,9 @@ export async function identifyVolunteer(req, res, next) {
   req.volunteer = key ? await findByKey(key) : null;
   next();
 }
+
+/** After requireVolunteer: only a curator goes on. */
+export function requireCurator(req, res, next) {
+  if (!req.volunteer.isCurator) throw new ApiError(403, 'NOT_ALLOWED', 'Only a curator can do this.');
+  next();
+}

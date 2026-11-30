@@ -1,8 +1,12 @@
 import express from 'express';
+import * as controller from '../controllers/meController.js';
+import { requireVolunteer } from '../middlewares/volunteer.js';
 
 const router = express.Router();
 
-router.get('/', (req, res) => res.send('My missions, my projects, my review queue'));
-router.post('/rotate-key', (req, res) => res.send('New key, the old one stops working'));
+router.use(requireVolunteer);
+
+router.get('/', controller.show);
+router.post('/rotate-key', controller.rotateKey);
 
 export default router;

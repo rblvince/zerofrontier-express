@@ -23,6 +23,7 @@ pnpm test
 | `missions` | `/missions` | open, take, deliver, release, review |
 | `volunteers` | `/volunteers` | pick a nickname, get a key |
 | `me` | `/me` | my missions and review queue, rotate key |
+| `curator` | `/curator` | the curator's desk: projects to publish, orphaned reviews, trusted heirs |
 
 ## Stages
 

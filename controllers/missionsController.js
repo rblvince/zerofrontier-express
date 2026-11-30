@@ -2,8 +2,8 @@
 // Every status change puts the expected status in the `where`: two clicks at once change it only once.
 import prisma from '../lib/prismaClient.js';
 import ApiError from '../lib/ApiError.js';
-import { parseId } from '../lib/query.js';
-import { DUE_HOURS } from '../lib/constants.js';
+import { parseId, parsePage } from '../lib/query.js';
+import { DUE_HOURS, ROLES, SIZES } from '../lib/constants.js';
 import { canTake, maxActive, levelAfterApprovals } from '../lib/trust.js';
 import { canReview } from '../lib/policies.js';
 import { parseDelivery, parseReview } from '../lib/validate.js';
@@ -34,6 +34,40 @@ async function findMission(rawId, select) {
   const mission = await prisma.mission.findUnique({ where: { id }, select: { id: true, ...select } });
   if (!mission) throw new ApiError(404, 'MISSION_NOT_FOUND', 'No mission with this id.');
   return mission;
+}
+
+// A filter must be one of the known values: an unknown one would only hide a typo behind an empty board.
+function boardFilter(name, raw, allowed) {
+  if (raw === undefined) return {};
+  if (!allowed.includes(raw)) {
+    throw new ApiError(400, 'INVALID_FILTER', `${name} must be one of: ${allowed.join(', ')}.`);
+  }
+  return { [name]: raw };
+}
+
+/** GET /missions: open (or overdue) missions of published projects; ?role, ?size, paginated */
+export async function board(req, res) {
+  const { page, limit, skip } = parsePage(req.query);
+  const where = {
+    ...openMissionWhere(new Date()),
+    project: { isPublished: true },
+    ...boardFilter('role', req.query.role, ROLES),
+    ...boardFilter('size', req.query.size, SIZES),
+  };
+  const [missions, total] = await Promise.all([
+    prisma.mission.findMany({
+      where,
+      skip,
+      take: limit,
+      orderBy: { id: 'asc' },
+      select: {
+        id: true, title: true, brief: true, role: true, size: true,
+        project: { select: { id: true, title: true, license: true } },
+      },
+    }),
+    prisma.mission.count({ where }),
+  ]);
+  res.json({ data: missions.map((m) => ({ ...m, status: 'OPEN' })), meta: { page, limit, total } });
 }
 
 /** PATCH /missions/:id/open: the captain puts a draft on the board */

@@ -1,4 +1,5 @@
 import express from 'express';
+import cors from 'cors';
 import categoriesRouter from './routers/categories.js';
 import projectsRouter from './routers/projects.js';
 import missionsRouter from './routers/missions.js';
@@ -11,6 +12,12 @@ import { writeLimit } from './middlewares/rateLimits.js';
 const app = express();
 const port = process.env.PORT ?? 3000;
 
+// Before every route: the browser hands an answer to the frontend only if its origin is named here,
+// and a write carries the volunteer key in a custom header that must be allowed too.
+app.use(cors({
+  origin: process.env.FRONTEND_URL,
+  allowedHeaders: ['Content-Type', 'X-Volunteer-Key'],
+}));
 app.use(express.static('public'));
 app.use(express.json());
 app.use(writeLimit);

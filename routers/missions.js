@@ -4,6 +4,9 @@ import { requireVolunteer } from '../middlewares/volunteer.js';
 
 const router = express.Router();
 
+// public: the board of open missions
+router.get('/', controller.board);
+
 router.use(requireVolunteer);
 
 router.patch('/:id/open', controller.open);

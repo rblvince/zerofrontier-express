@@ -34,4 +34,4 @@ pnpm test
 - [x] **f6** Index and Show — `GET /categories`, `/projects` (`?category`, `?language`, `?page`, `?limit`), `/projects/:id`, `/:id/missions`, `/:id/credits`; drafts hidden, overdue missions shown as open
 - [x] **f7** Store, open, take
 - [x] **f8** Deliver, review, moderate — deliveries inside the project's home, reviews with fallbacks (captain → trusted after 7 days → curator), trust levels raised on approval, partial project edits with the licence locked after the first DONE, curator moderation and hand-over, `GET /me` with the review queue, key rotation; handlers moved to `controllers/`
-- [ ] **f9** React and layout — `zerofrontier-react`
+- [x] **f9** React and layout — in [`zerofrontier-react`](https://github.com/rblvince/zerofrontier-react)

@@ -4,6 +4,8 @@ import projectsRouter from './routers/projects.js';
 import missionsRouter from './routers/missions.js';
 import volunteersRouter from './routers/volunteers.js';
 import meRouter from './routers/me.js';
+import notFound from './middlewares/notFound.js';
+import errorHandler from './middlewares/errorHandler.js';
 
 const app = express();
 const port = process.env.PORT ?? 3000;
@@ -20,6 +22,10 @@ app.use('/projects', projectsRouter);
 app.use('/missions', missionsRouter);
 app.use('/volunteers', volunteersRouter);
 app.use('/me', meRouter);
+
+// After every route: notFound is the last safety net, errorHandler catches what was thrown.
+app.use(notFound);
+app.use(errorHandler);
 
 // Listen only when started with `pnpm dev`, not when the tests import the app.
 if (import.meta.main) {

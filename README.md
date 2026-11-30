@@ -30,4 +30,5 @@ pnpm test
 - [x] **f2** Prisma setup — Prisma 7.10.1, MySQL adapter, database `zerofrontier`
 - [x] **f3** Models and migration — Category, Volunteer, Project, Mission (Season at LAUNCH)
 - [x] **f4** Client and seeder — Season 1: 4 categories, curator + 3 founders, 3 projects, 18 missions (`pnpm prisma db seed`, founder keys printed once)
-- [ ] **f5** Error middleware
+- [x] **f5** Error middleware — every error answers JSON `{ code, message }`; `ApiError(status, code)` for expected errors, 500 without details for the rest
+- [ ] **f6** Index and Show with Prisma

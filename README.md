@@ -9,7 +9,7 @@ Express 5 · Prisma · MySQL. Full spec: `../docs/SPEC.md`.
 
 ```bash
 pnpm install
-cp .env.example .env
+cp .env.example .env   # FRONTEND_URL: the only origin CORS names
 pnpm dev     # http://localhost:3000
 pnpm test
 ```
@@ -35,3 +35,4 @@ pnpm test
 - [x] **f7** Store, open, take
 - [x] **f8** Deliver, review, moderate — deliveries inside the project's home, reviews with fallbacks (captain → trusted after 7 days → curator), trust levels raised on approval, partial project edits with the licence locked after the first DONE, curator moderation and hand-over, `GET /me` with the review queue, key rotation; handlers moved to `controllers/`
 - [x] **f9** React and layout — in [`zerofrontier-react`](https://github.com/rblvince/zerofrontier-react)
+- [x] **f10** CORS for the frontend and the public `GET /missions` board

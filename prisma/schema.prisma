@@ -1,0 +1,10 @@
+// Zero Frontier — data model. Models arrive in f3 (SPEC §4).
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}

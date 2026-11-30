@@ -21,13 +21,9 @@ test('home answers with the motto', async () => {
   assert.match(await res.text(), /Zero Frontier/);
 });
 
-// Every EXAM route of SPEC §5 up to f8, grouped by the router that owns it.
+// EXAM routes of SPEC §5 still waiting for their stage (f7–f8). The read routes of f6
+// have their own tests on real data in projects.test.js.
 const routes = [
-  ['GET', '/categories'],
-  ['GET', '/projects'],
-  ['GET', '/projects/7'],
-  ['GET', '/projects/7/missions'],
-  ['GET', '/projects/7/credits'],
   ['POST', '/projects'],
   ['POST', '/projects/7/missions'],
   ['PUT', '/projects/7'],
@@ -52,7 +48,7 @@ for (const [method, path] of routes) {
 }
 
 test('route params reach the handler', async () => {
-  const res = await call('GET', '/projects/42');
+  const res = await call('PUT', '/projects/42');
   assert.match(await res.text(), /42/);
 });
 

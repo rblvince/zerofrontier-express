@@ -29,4 +29,5 @@ pnpm test
 - [x] **f1** Repo and Express — five routers, placeholder answers
 - [x] **f2** Prisma setup — Prisma 7.10.1, MySQL adapter, database `zerofrontier`
 - [x] **f3** Models and migration — Category, Volunteer, Project, Mission (Season at LAUNCH)
-- [ ] **f4** Client and seeder
+- [x] **f4** Client and seeder — Season 1: 4 categories, curator + 3 founders, 3 projects, 18 missions (`pnpm prisma db seed`, founder keys printed once)
+- [ ] **f5** Error middleware

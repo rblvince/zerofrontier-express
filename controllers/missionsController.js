@@ -20,6 +20,12 @@ const findView = async (db, id) => toView(await db.mission.findUnique({ where: {
 
 const dueFrom = (now, size) => new Date(now.getTime() + DUE_HOURS[size] * HOUR);
 
+// A mission that changes hands keeps nothing of the previous volunteer's work or review.
+const CLEAN_SLATE = {
+  deliveryUrl: null, toolsUsed: null, deliveredAt: null, submittedAt: null,
+  reviewNote: null, reviewedAt: null, reviewedById: null,
+};
+
 const notAllowed = (message) => new ApiError(403, 'NOT_ALLOWED', message);
 const notTaken = () => new ApiError(409, 'NOT_TAKEN', 'This mission is not taken.');
 
@@ -67,7 +73,14 @@ export async function take(req, res) {
     }
     const { count } = await tx.mission.updateMany({
       where: { id, ...openMissionWhere(now) },
-      data: { status: 'TAKEN', volunteerId: me.id, takenAt: now, dueAt: dueFrom(now, mission.size), licenseAcceptedAt: now },
+      data: {
+        ...CLEAN_SLATE,
+        status: 'TAKEN',
+        volunteerId: me.id,
+        takenAt: now,
+        dueAt: dueFrom(now, mission.size),
+        licenseAcceptedAt: now,
+      },
     });
     if (count === 0) throw new ApiError(409, 'MISSION_TAKEN', 'Someone else is on this mission.');
     return findView(tx, id);
@@ -103,29 +116,18 @@ export async function release(req, res) {
   }
   const { count } = await prisma.mission.updateMany({
     where: { id: mission.id, status: 'TAKEN', volunteerId: mission.volunteerId },
-    data: {
-      status: 'OPEN',
-      volunteerId: null,
-      takenAt: null,
-      dueAt: null,
-      licenseAcceptedAt: null,
-      deliveryUrl: null,
-      toolsUsed: null,
-      deliveredAt: null,
-      submittedAt: null,
-      reviewNote: null,
-    },
+    data: { ...CLEAN_SLATE, status: 'OPEN', volunteerId: null, takenAt: null, dueAt: null, licenseAcceptedAt: null },
   });
   if (count === 0) throw notTaken();
   res.json(await findView(prisma, mission.id));
 }
 
-// approve: DONE, signed by the reviewer, and the taker climbs the trust ladder in the same transaction.
-// reopen: back to the same volunteer with the note and a fresh due date.
+// approve: DONE and signed by the reviewer (reviewedById means "who approved"); the taker
+// climbs the trust ladder in the same transaction.
+// reopen: back to the same volunteer with the note and a fresh due date, unsigned.
 function reviewData(decision, note, mission, me, now) {
-  const signed = { reviewNote: note, reviewedAt: now, reviewedById: me.id };
-  if (decision === 'approve') return { ...signed, status: 'DONE' };
-  return { ...signed, status: 'TAKEN', dueAt: dueFrom(now, mission.size), submittedAt: null };
+  if (decision === 'approve') return { status: 'DONE', reviewNote: note, reviewedAt: now, reviewedById: me.id };
+  return { status: 'TAKEN', reviewNote: note, dueAt: dueFrom(now, mission.size), submittedAt: null };
 }
 
 /** PATCH /missions/:id/review: approve or reopen, by whoever canReview allows */
@@ -147,8 +149,12 @@ export async function review(req, res) {
   }
 
   const reviewed = await prisma.$transaction(async (tx) => {
+    // Lock the taker's row: two approvals at once are counted one after the other,
+    // so neither misses the other's DONE when the trust level is computed.
+    await tx.$queryRaw`SELECT id FROM Volunteer WHERE id = ${mission.volunteerId} FOR UPDATE`;
+    // submittedAt in the where: the decision applies to the delivery that was checked, not a newer one.
     const { count } = await tx.mission.updateMany({
-      where: { id: mission.id, status: 'IN_REVIEW' },
+      where: { id: mission.id, status: 'IN_REVIEW', submittedAt: mission.submittedAt },
       data: reviewData(decision, note, mission, me, now),
     });
     if (count === 0) throw new ApiError(409, 'NOT_IN_REVIEW', 'This mission is not waiting for a review.');

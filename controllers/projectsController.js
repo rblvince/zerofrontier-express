@@ -188,10 +188,14 @@ export async function update(req, res) {
 
 /** PATCH /projects/:id/moderate: the curator publishes, pins (one at a time), verifies the demo */
 export async function moderate(req, res) {
-  const project = await findProject(req.params.id, { id: true, demoUrl: true });
+  const project = await findProject(req.params.id, { id: true, demoUrl: true, isPublished: true });
   const flags = parseModeration(req.body);
   if (flags.demoVerified && !project.demoUrl) {
     throw new ApiError(400, 'DEMO_REQUIRED', 'There is no demo to verify yet.');
+  }
+  // Only what the public can see goes on top of the list.
+  if (flags.isPinned && !(flags.isPublished ?? project.isPublished)) {
+    throw new ApiError(400, 'NOT_PUBLISHED', 'Publish the project before pinning it.');
   }
   const moderated = await prisma.$transaction(async (tx) => {
     if (flags.isPinned) {

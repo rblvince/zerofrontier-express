@@ -64,6 +64,9 @@ test('the licence is locked after the first DONE mission; title stays unique', a
 });
 
 test('moderation is for the curator only', async () => {
+  const hidden = await moderate(curator, { isPinned: true });
+  assert.equal(hidden.status, 400);
+  assert.equal(hidden.body.code, 'NOT_PUBLISHED');
   const byCaptain = await moderate(captain, { isPublished: true });
   assert.equal(byCaptain.status, 403);
   assert.equal(byCaptain.body.code, 'NOT_ALLOWED');

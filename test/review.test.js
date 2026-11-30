@@ -35,6 +35,10 @@ before(async () => {
       { volunteer: trusted, status: 'DONE' }, //                         3: makes `trusted` trusted here
       { volunteer: captain, status: 'IN_REVIEW' }, //                    4: the captain's own mission
       { volunteer: stranger, status: 'IN_REVIEW', submittedAt: new Date(Date.now() - 8 * DAY) }, // 5: waited a week
+      { //                                                                6: reopened, then overdue
+        volunteer: stranger, status: 'TAKEN', dueAt: new Date(Date.now() - DAY),
+        deliveryUrl: 'https://github.com/old/pull/1', reviewNote: 'Old note.', reviewedById: 1,
+      },
     ],
   });
 });
@@ -80,6 +84,8 @@ test('reopen needs a note and gives the mission back to its taker with a fresh d
   assert.equal(reopened.body.volunteer, taker.nickname);
   assert.equal(reopened.body.reviewNote, 'The legend is missing.');
   assert.ok(new Date(reopened.body.dueAt) > new Date());
+  // Only an approval is signed: reviewedById means "who approved".
+  assert.equal((await prisma.mission.findUnique({ where: { id: missionId(0) } })).reviewedById, null);
 });
 
 test('approve closes the mission, signs it and raises the taker to member', async () => {
@@ -131,4 +137,14 @@ test('after a week the trusted volunteer may review; the curator is the last fal
   const byCurator = await patch(5, 'review', curator, { decision: 'approve' });
   assert.equal(byCurator.status, 200);
   assert.equal(byCurator.body.status, 'DONE');
+});
+
+test('whoever takes an overdue mission starts clean, with nothing of the previous taker', async () => {
+  const taken = await patch(6, 'take', curator, { acceptLicense: true });
+  assert.equal(taken.status, 200);
+  assert.equal(taken.body.volunteer, curator.nickname);
+  assert.equal(taken.body.deliveryUrl, null);
+  assert.equal(taken.body.reviewNote, null);
+  const stored = await prisma.mission.findUnique({ where: { id: missionId(6) } });
+  assert.equal(stored.reviewedById, null);
 });

@@ -32,4 +32,5 @@ pnpm test
 - [x] **f4** Client and seeder — Season 1: 4 categories, curator + 3 founders, 3 projects, 18 missions (`pnpm prisma db seed`, founder keys printed once)
 - [x] **f5** Error middleware — every error answers JSON `{ code, message }`; `ApiError(status, code)` for expected errors, 500 without details for the rest
 - [x] **f6** Index and Show — `GET /categories`, `/projects` (`?category`, `?language`, `?page`, `?limit`), `/projects/:id`, `/:id/missions`, `/:id/credits`; drafts hidden, overdue missions shown as open
-- [ ] **f7** Store, open, take
+- [x] **f7** Store, open, take
+- [ ] **f8** Deliver, review, moderate

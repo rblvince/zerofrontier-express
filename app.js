@@ -6,12 +6,14 @@ import volunteersRouter from './routers/volunteers.js';
 import meRouter from './routers/me.js';
 import notFound from './middlewares/notFound.js';
 import errorHandler from './middlewares/errorHandler.js';
+import { writeLimit } from './middlewares/rateLimits.js';
 
 const app = express();
 const port = process.env.PORT ?? 3000;
 
 app.use(express.static('public'));
 app.use(express.json());
+app.use(writeLimit);
 
 app.get('/', (req, res) => {
   res.send('Zero Frontier API — the map ends here. Keep walking.');

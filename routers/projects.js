@@ -2,6 +2,8 @@ import express from 'express';
 import prisma from '../lib/prismaClient.js';
 import ApiError from '../lib/ApiError.js';
 import { parseId, parsePage } from '../lib/query.js';
+import { parseProposal, parseMission, hasEnoughSmall } from '../lib/validate.js';
+import { requireVolunteer, identifyVolunteer } from '../middlewares/volunteer.js';
 import {
   publicStatus, openMissionWhere, countByStatus, groupCredits, oldestWaiting,
 } from '../lib/missionView.js';
@@ -66,11 +68,11 @@ router.get('/:id', async (req, res) => {
   res.json({ ...project, counts: countByStatus(missions, new Date()), waitingSince: oldestWaiting(missions) });
 });
 
-// the board: everything but drafts (the captain sees drafts from f7, with the key)
-router.get('/:id/missions', async (req, res) => {
-  const { missions } = await findPublished(req.params.id, {
+// the board: everything but drafts; the captain, with the key, sees the drafts too
+router.get('/:id/missions', identifyVolunteer, async (req, res) => {
+  const { captainId, missions: all } = await findPublished(req.params.id, {
+    captainId: true,
     missions: {
-      where: { status: { not: 'DRAFT' } },
       orderBy: { id: 'asc' },
       select: {
         id: true, title: true, brief: true, role: true, size: true, status: true,
@@ -78,6 +80,8 @@ router.get('/:id/missions', async (req, res) => {
       },
     },
   });
+  const isCaptain = req.volunteer?.id === captainId;
+  const missions = isCaptain ? all : all.filter((m) => m.status !== 'DRAFT');
   const now = new Date();
   res.json(missions.map(({ volunteer, deliveryUrl, ...mission }) => {
     const status = publicStatus(mission, now);
@@ -102,8 +106,51 @@ router.get('/:id/credits', async (req, res) => {
   });
   res.json(groupCredits(missions));
 });
-router.post('/', (req, res) => res.send('Propose a project'));                              // store
-router.post('/:id/missions', (req, res) => res.send(`New draft mission in project ${req.params.id}`));
+// What the captain gets back after a write: the project with every mission, drafts included.
+const CAPTAIN_VIEW = {
+  ...PUBLIC_FIELDS,
+  isPublished: true,
+  category: { select: { id: true, name: true } },
+  captain: { select: { id: true, nickname: true } },
+  missions: { orderBy: { id: 'asc' }, select: { id: true, title: true, brief: true, role: true, size: true, status: true } },
+};
+
+// store: the caller proposes and becomes captain; a curator publishes later (f8)
+router.post('/', requireVolunteer, async (req, res) => {
+  const { project, missions } = parseProposal(req.body);
+  const [category, sameTitle] = await Promise.all([
+    prisma.category.findUnique({ where: { id: project.categoryId } }),
+    prisma.project.findUnique({ where: { title: project.title }, select: { id: true } }),
+  ]);
+  if (!category) throw new ApiError(400, 'INVALID_CATEGORY', 'No category with this id.');
+  if (sameTitle) throw new ApiError(409, 'TITLE_TAKEN', 'A project with this title already exists.');
+
+  const created = await prisma.project.create({
+    data: { ...project, captainId: req.volunteer.id, missions: { create: missions } },
+    select: CAPTAIN_VIEW,
+  });
+  res.status(201).json(created);
+});
+
+// a new draft mission, by the captain only, keeping at least half of the missions S
+router.post('/:id/missions', requireVolunteer, async (req, res) => {
+  const project = await prisma.project.findUnique({
+    where: { id: parseId(req.params.id) },
+    select: { id: true, captainId: true, missions: { select: { size: true } } },
+  });
+  if (!project) throw new ApiError(404, 'PROJECT_NOT_FOUND', 'No project with this id.');
+  if (project.captainId !== req.volunteer.id) throw new ApiError(403, 'NOT_ALLOWED', 'Only the captain can do this.');
+
+  const mission = parseMission(req.body);
+  if (!hasEnoughSmall([...project.missions.map((m) => m.size), mission.size])) {
+    throw new ApiError(400, 'TOO_FEW_SMALL', 'At least half of the missions must stay S.');
+  }
+  const created = await prisma.mission.create({
+    data: { ...mission, projectId: project.id },
+    select: { id: true, title: true, brief: true, role: true, size: true, status: true },
+  });
+  res.status(201).json(created);
+});
 router.put('/:id', (req, res) => res.send(`Edit project ${req.params.id}`));                // update
 router.patch('/:id/moderate', (req, res) => res.send(`Moderate project ${req.params.id}`));
 router.patch('/:id/captain', (req, res) => res.send(`Hand over project ${req.params.id}`));

@@ -21,20 +21,15 @@ test('home answers with the motto', async () => {
   assert.match(await res.text(), /Zero Frontier/);
 });
 
-// EXAM routes of SPEC §5 still waiting for their stage (f7–f8). The read routes of f6
-// have their own tests on real data in projects.test.js.
+// EXAM routes of SPEC §5 still waiting for their stage (f8). The routes of f6 and f7
+// have their own tests on real data (projects, volunteers, flow).
 const routes = [
-  ['POST', '/projects'],
-  ['POST', '/projects/7/missions'],
   ['PUT', '/projects/7'],
   ['PATCH', '/projects/7/moderate'],
   ['PATCH', '/projects/7/captain'],
-  ['PATCH', '/missions/7/open'],
-  ['PATCH', '/missions/7/take'],
   ['PATCH', '/missions/7/deliver'],
   ['PATCH', '/missions/7/release'],
   ['PATCH', '/missions/7/review'],
-  ['POST', '/volunteers'],
   ['GET', '/me'],
   ['POST', '/me/rotate-key'],
 ];
@@ -55,13 +50,4 @@ test('route params reach the handler', async () => {
 test('unknown routes are 404', async () => {
   const res = await call('GET', '/movies');
   assert.equal(res.status, 404);
-});
-
-test('JSON bodies are parsed', async () => {
-  const res = await fetch(`${baseUrl}/volunteers`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ nickname: 'mara' }),
-  });
-  assert.match(await res.text(), /mara/);
 });

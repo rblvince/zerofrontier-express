@@ -1,4 +1,4 @@
-// Zero Frontier — data model. Models arrive in f3 (SPEC §4).
+// Zero Frontier — data model (SPEC §4). Season arrives at LAUNCH.
 
 generator client {
   provider = "prisma-client-js"
@@ -7,4 +7,92 @@ generator client {
 
 datasource db {
   provider = "mysql"
+}
+
+enum MissionStatus {
+  DRAFT
+  OPEN
+  TAKEN
+  IN_REVIEW
+  DONE
+}
+
+enum MissionSize {
+  S
+  M
+  L
+}
+
+enum License {
+  MIT
+  APACHE_2
+  CC_BY_4
+  CC_BY_SA_4
+}
+
+model Category {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique // English; the frontend translates it
+  projects Project[]
+}
+
+model Volunteer {
+  id           Int       @id @default(autoincrement())
+  nickname     String // as typed, e.g. "Anna"
+  nicknameKey  String    @unique // lowercase, e.g. "anna"
+  keyHash      String? // sha256 of the key; null after leaving
+  passwordHash String? // f12, optional, for key recovery
+  trustLevel   Int       @default(0) // 0 newcomer · 1 member · 2 trusted · 3 founder
+  isCurator    Boolean   @default(false) // set by the seeder only
+  githubId     String?   @unique // LAUNCH: verified badge
+  projects     Project[] // as captain
+  missions     Mission[] // as volunteer
+  createdAt    DateTime  @default(now())
+}
+
+model Project {
+  id                  Int       @id @default(autoincrement())
+  title               String    @unique
+  pitch               String    @db.VarChar(160)
+  description         String    @db.Text
+  language            String    @default("en") @db.VarChar(5)
+  license             License // locked after first DONE
+  homeUrl             String // repo or shared folder: where deliveries go
+  communityUrl        String?
+  demoUrl             String?
+  demoVerified        Boolean   @default(false) // curator, LAUNCH
+  handlesPersonalData Boolean   @default(false)
+  dataPolicy          String?   @db.Text
+  isPublished         Boolean   @default(false) // curator
+  isPinned            Boolean   @default(false) // curator, LAUNCH
+  isFlagged           Boolean   @default(false) // LAUNCH
+  captainId           Int
+  captain             Volunteer @relation(fields: [captainId], references: [id])
+  categoryId          Int
+  category            Category  @relation(fields: [categoryId], references: [id])
+  missions            Mission[]
+  createdAt           DateTime  @default(now())
+}
+
+model Mission {
+  id                Int           @id @default(autoincrement())
+  title             String
+  brief             String        @db.Text // definition of done
+  role              String
+  size              MissionSize
+  status            MissionStatus @default(DRAFT)
+  volunteerId       Int?
+  volunteer         Volunteer?    @relation(fields: [volunteerId], references: [id])
+  takenAt           DateTime?
+  dueAt             DateTime?
+  licenseAcceptedAt DateTime?
+  deliveryUrl       String? // inside the project's home; public when DONE
+  toolsUsed         String?       @db.VarChar(200)
+  deliveredAt       DateTime?
+  submittedAt       DateTime? // start of review, for the 7-day fallback
+  reviewNote        String?       @db.VarChar(280)
+  reviewedAt        DateTime?
+  reviewedById      Int? // who approved (plain id, shown in credits)
+  projectId         Int
+  project           Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
 }

@@ -22,3 +22,26 @@ export const nicknameLimit = rateLimit({
   skipFailedRequests: true,
   handler: failWith('TOO_MANY_NICKNAMES', 'Three new nicknames a day from here, no more.'),
 });
+
+/** The nickname a login aims at, as the database compares it. */
+export const loginTarget = (req) => {
+  const nickname = req.body?.nickname;
+  return `nickname:${typeof nickname === 'string' ? nickname.trim().toLowerCase() : ''}`;
+};
+
+/** Recovering a key: 5 failed logins per 15 minutes per IP; a successful one does not count. */
+export const loginLimit = rateLimit({
+  windowMs: 15 * MINUTE,
+  limit: 5,
+  skipSuccessfulRequests: true,
+  handler: failWith('TOO_MANY_LOGINS', 'Too many tries. Wait a quarter of an hour, then try again.'),
+});
+
+/** And 10 failed logins per hour on one nickname, from any number of IPs. */
+export const nicknameLoginLimit = rateLimit({
+  windowMs: 60 * MINUTE,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  keyGenerator: loginTarget,
+  handler: failWith('TOO_MANY_LOGINS', 'Too many tries on this nickname. Wait an hour, then try again.'),
+});

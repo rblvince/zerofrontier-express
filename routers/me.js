@@ -8,5 +8,6 @@ router.use(requireVolunteer);
 
 router.get('/', controller.show);
 router.post('/rotate-key', controller.rotateKey);
+router.post('/password', controller.setPassword);
 
 export default router;

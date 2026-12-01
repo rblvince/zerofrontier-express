@@ -2,3 +2,4 @@ allowBuilds:
   '@prisma/engines': true
   esbuild: true
   prisma: true
+  bcrypt: false # ships prebuilt binaries; no build script needed

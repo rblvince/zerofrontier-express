@@ -6,6 +6,7 @@ import missionsRouter from './routers/missions.js';
 import volunteersRouter from './routers/volunteers.js';
 import meRouter from './routers/me.js';
 import curatorRouter from './routers/curator.js';
+import loginRouter from './routers/login.js';
 import notFound from './middlewares/notFound.js';
 import errorHandler from './middlewares/errorHandler.js';
 import { writeLimit } from './middlewares/rateLimits.js';
@@ -33,6 +34,7 @@ app.use('/missions', missionsRouter);
 app.use('/volunteers', volunteersRouter);
 app.use('/me', meRouter);
 app.use('/curator', curatorRouter);
+app.use('/login', loginRouter);
 
 // After every route: notFound is the last safety net, errorHandler catches what was thrown.
 app.use(notFound);
